@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,18 +40,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personal.digitalvault.data.VaultPrefs
+import com.personal.digitalvault.data.VaultRepository
+import com.personal.digitalvault.ui.components.DocRow
 import com.personal.digitalvault.ui.components.PhotoFill
+import com.personal.digitalvault.util.daysLeft
 import com.personal.digitalvault.util.greeting
+import com.personal.digitalvault.util.ownerName
 
 private class Person(val id: Long, val name: String, val relation: String, val photo: String?)
 
 private class QuickAction(val label: String, val onClick: () -> Unit)
 
 @Composable
-fun HomeScreen(prefs: VaultPrefs, onOpenTab: (String) -> Unit) {
+fun HomeScreen(
+    prefs: VaultPrefs,
+    repo: VaultRepository,
+    onViewDocuments: (Long?) -> Unit,
+    onOpenTab: (String) -> Unit,
+    onAdd: () -> Unit,
+    onOpenDoc: (Long) -> Unit
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val soon = { Toast.makeText(context, "Coming in an upcoming phase", Toast.LENGTH_SHORT).show() }
+
+    val docs by repo.documents.collectAsState(initial = emptyList())
+    val folders by repo.folders.collectAsState(initial = emptyList())
+    val folderNames = folders.associate { it.id to it.name }
 
     val people = buildList {
         add(Person(0L, prefs.name, "Me", prefs.photoPath))
@@ -59,10 +75,17 @@ fun HomeScreen(prefs: VaultPrefs, onOpenTab: (String) -> Unit) {
     var selectedId by rememberSaveable { mutableStateOf(0L) }
     val selected = people.firstOrNull { it.id == selectedId } ?: people.first()
 
+    val mine = docs.filter { it.ownerId == selected.id }
+    val soonCount = mine.count { d -> daysLeft(d.expiryDay)?.let { it in 0L..90L } == true }
+    val overdueCount = mine.count { d -> daysLeft(d.expiryDay)?.let { it < 0L } == true }
+    val weekAgo = System.currentTimeMillis() - 7 * 86_400_000L
+    val addedThisWeek = mine.count { it.uploadedAt >= weekAgo }
+    val recent = mine.take(3)
+
     val actions = listOf(
-        QuickAction("Add document", soon),
+        QuickAction("Add document", onAdd),
         QuickAction("Scan document", soon),
-        QuickAction("View all documents") { onOpenTab("documents") },
+        QuickAction("View all documents") { onViewDocuments(null) },
         QuickAction("Renewal reminders") { onOpenTab("reminders") },
         QuickAction("Official services", soon)
     )
@@ -85,7 +108,10 @@ fun HomeScreen(prefs: VaultPrefs, onOpenTab: (String) -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
 
-        HeroCard(selected) { onOpenTab("documents") }
+        HeroCard(
+            person = selected,
+            summary = "${mine.size} documents · ${soonCount + overdueCount} need attention"
+        ) { onViewDocuments(selected.id) }
 
         SectionTitle("Family")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,13 +140,13 @@ fun HomeScreen(prefs: VaultPrefs, onOpenTab: (String) -> Unit) {
 
         SectionTitle("Overview")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("0", "Documents stored", Modifier.weight(1f))
-            StatCard("0", "Nearing expiry", Modifier.weight(1f), highlighted = true)
+            StatCard("${mine.size}", "Documents stored", Modifier.weight(1f))
+            StatCard("$soonCount", "Nearing expiry", Modifier.weight(1f), highlighted = true)
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("0", "Pending renewals", Modifier.weight(1f))
-            StatCard("0", "Recently added", Modifier.weight(1f))
+            StatCard("$overdueCount", "Pending renewals", Modifier.weight(1f))
+            StatCard("$addedThisWeek", "Added this week", Modifier.weight(1f))
         }
 
         SectionTitle("Quick actions")
@@ -137,21 +163,32 @@ fun HomeScreen(prefs: VaultPrefs, onOpenTab: (String) -> Unit) {
         }
 
         SectionTitle("Recent documents")
-        Text(
-            text = "No documents yet. Documents you add will appear here.",
-            color = colors.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surfaceVariant)
-                .padding(16.dp)
-        )
+        if (recent.isEmpty()) {
+            Text(
+                text = "No documents for ${selected.name} yet. Tap ＋ to add one.",
+                color = colors.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(16.dp)
+            )
+        } else {
+            recent.forEach { d ->
+                DocRow(
+                    doc = d,
+                    subtitle = "${folderNames[d.folderId] ?: "Other"} · ${ownerName(prefs, d.ownerId)}",
+                    onClick = { onOpenDoc(d.id) }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
         Spacer(Modifier.height(80.dp))
     }
 }
 
 @Composable
-private fun HeroCard(person: Person, onView: () -> Unit) {
+private fun HeroCard(person: Person, summary: String, onView: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,7 +220,7 @@ private fun HeroCard(person: Person, onView: () -> Unit) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                "0 documents · 0 need attention",
+                summary,
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)

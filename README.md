@@ -1,23 +1,21 @@
 # Personal Digital Vault
 
-Offline-first Android document vault (Kotlin, Jetpack Compose, Material 3).
+Offline-first Android document vault (Kotlin, Jetpack Compose, Material 3, Room).
 
-## Get the APK from GitHub
-1. Create a new GitHub repository and upload everything in this folder, including the hidden `.github` folder.
-2. Open the **Actions** tab, choose **Build APK**. It runs on every push, or click **Run workflow**.
-3. When it finishes, open the run and download **PersonalDigitalVault-debug-apk** under *Artifacts*.
-4. Unzip it and install `app-debug.apk` (allow "Install unknown apps").
+## Build the APK on GitHub
+1. Upload everything in this folder (including the hidden `.github` folder) to your repository.
+2. Add the four signing secrets once (see below).
+3. Open **Actions → Build APK → Run workflow**.
+4. Download **PersonalDigitalVault-debug-apk** from the run's Artifacts and install `app-debug.apk`.
 
-No Gradle wrapper is needed: the workflow installs JDK 17 and Gradle 8.7.
+## Signing secrets (needed once, so updates install over older builds)
+Repository → Settings → Secrets and variables → Actions → New repository secret:
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+Keep the values private. Never upload them to the repository.
 
-## Icons
-Launcher icons live in `app/src/main/res`:
-- `mipmap-anydpi-v26/` adaptive icon (square + round) with themed monochrome layer
-- `drawable/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `values/ic_launcher_background.xml`
-- `mipmap-mdpi … xxxhdpi/` PNG fallbacks (square + round)
-
-`icon-pack/` holds the 1024 px master and the 512 px Play Store icon (not part of the build).
-
-## Status
-Phase 2: theme + accents, onboarding, profile with photo, family members with photos,
-hero card and swipeable family cards on Home, floating Add sheet (placeholders).
+## Phase 4 status
+Everything from Phase 3, plus offline OCR (ML Kit) for photos and PDFs, text reading for
+Word (.docx) and Excel (.xlsx), automatic category detection, holder-name and owner matching,
+issue/expiry date detection, a "please confirm" prompt for uncertain results, and a safety
+screen that rejects files containing ATM PINs, CVVs, OTPs or passwords before anything is saved.
+Documents are not yet encrypted (Phase 8). OCR reads Latin-script text only.

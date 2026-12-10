@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personal.digitalvault.data.VaultPrefs
+import com.personal.digitalvault.data.VaultRepository
 import com.personal.digitalvault.ui.components.Avatar
 import com.personal.digitalvault.ui.components.rememberPhotoPicker
 import com.personal.digitalvault.ui.theme.Accent
@@ -46,7 +47,7 @@ import com.personal.digitalvault.util.defaultShortcutLabel
 import com.personal.digitalvault.util.pinShortcut
 
 @Composable
-fun ProfileScreen(prefs: VaultPrefs) {
+fun ProfileScreen(prefs: VaultPrefs, repo: VaultRepository) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pickPhoto = rememberPhotoPicker { path -> prefs.savePhoto(path) }
@@ -120,7 +121,7 @@ fun ProfileScreen(prefs: VaultPrefs) {
             }
         }
 
-        FamilySection(prefs)
+        FamilySection(prefs, repo)
 
         Heading("Home-screen shortcut")
         Text(

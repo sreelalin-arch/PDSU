@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personal.digitalvault.data.FamilyMember
 import com.personal.digitalvault.data.VaultPrefs
+import com.personal.digitalvault.data.VaultRepository
 import com.personal.digitalvault.ui.components.PhotoAvatar
 import com.personal.digitalvault.ui.components.rememberPhotoPicker
+import kotlinx.coroutines.launch
 import java.io.File
 
 private val relations = listOf(
@@ -43,7 +46,7 @@ private val relations = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FamilySection(prefs: VaultPrefs) {
+fun FamilySection(prefs: VaultPrefs, repo: VaultRepository) {
     val colors = MaterialTheme.colorScheme
     var showDialog by remember { mutableStateOf(false) }
     var editId by remember { mutableStateOf<Long?>(null) }
@@ -52,6 +55,8 @@ fun FamilySection(prefs: VaultPrefs) {
     var photo by remember { mutableStateOf<String?>(null) }
     var originalPhoto by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<FamilyMember?>(null) }
+    var blocked by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     val pickPhoto = rememberPhotoPicker { path ->
         photo?.let { if (it != originalPhoto) File(it).delete() }
@@ -99,7 +104,16 @@ fun FamilySection(prefs: VaultPrefs) {
                 originalPhoto = m.photo
                 showDialog = true
             }) { Text("Edit") }
-            TextButton(onClick = { removing = m }) { Text("Remove") }
+            TextButton(onClick = {
+                scope.launch {
+                    val n = repo.countByOwner(m.id)
+                    if (n > 0) {
+                        blocked = "${m.name} has $n document(s). Delete them or change their owner first."
+                    } else {
+                        removing = m
+                    }
+                }
+            }) { Text("Remove") }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -168,6 +182,15 @@ fun FamilySection(prefs: VaultPrefs) {
                 ) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = cancelDialog) { Text("Cancel") } }
+        )
+    }
+
+    blocked?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { blocked = null },
+            title = { Text("Can’t remove yet") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { blocked = null }) { Text("OK") } }
         )
     }
 
